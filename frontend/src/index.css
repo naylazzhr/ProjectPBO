@@ -9,6 +9,99 @@
     padding: 0;
     background-color: #f4f7fb;
     color: #1e293b;
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: Inter, "Segoe UI Variable", Aptos, ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: Inter, "Segoe UI Variable", Aptos, ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.035em;
+  }
+
+  input,
+  select,
+  textarea {
+    transition:
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      background-color 160ms ease;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: #c6a24e;
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(198 162 78 / 18%);
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  ::selection {
+    color: #011c40;
+    background: rgb(215 181 96 / 35%);
+  }
+}
+
+@layer utilities {
+  .app-canvas {
+    background:
+      radial-gradient(ellipse at 12% 4%, rgb(15 181 186 / 13%), transparent 32rem),
+      radial-gradient(ellipse at 94% 12%, rgb(215 181 96 / 15%), transparent 28rem),
+      linear-gradient(135deg, #f8fbff 0%, #f1f6fc 56%, #f6f9fd 100%);
+  }
+
+  .app-sidebar {
+    background:
+      radial-gradient(ellipse at 90% 4%, rgb(215 181 96 / 12%), transparent 18rem),
+      linear-gradient(180deg, #061d3d 0%, #092b50 54%, #031933 100%);
+  }
+
+  .bg-white.rounded-xl.border {
+    border-color: rgb(198 162 78 / 27%);
+    background-image: linear-gradient(145deg, rgb(255 255 255 / 99%), rgb(252 249 241 / 96%));
+    box-shadow:
+      0 12px 30px rgb(15 23 42 / 5%),
+      0 2px 6px rgb(147 113 43 / 5%);
+  }
+
+  .bg-white.rounded-xl.border.reservation-room-selected {
+    border-color: #c6a24e;
+    background-image: linear-gradient(145deg, #fffef9 0%, #fff6dc 100%);
+    box-shadow:
+      0 0 0 3px rgb(215 181 96 / 32%),
+      0 16px 32px rgb(147 113 43 / 13%);
+  }
+
+  .bg-white.rounded-2xl {
+    background-image: linear-gradient(145deg, #ffffff 0%, #f7fbff 100%);
+  }
+
+  button[class~="bg-[#011C40]"],
+  button[class~="bg-[#023859]"] {
+    background-color: #07375b;
+    background-image: linear-gradient(135deg, #0d5272 0%, #011c40 100%);
+    box-shadow:
+      0 7px 16px rgb(1 28 64 / 15%),
+      inset 0 0 0 1px rgb(215 181 96 / 22%);
+  }
+
+  button[class~="bg-[#0FB5BA]"] {
+    color: #172b46;
+    background-color: #c6a24e;
+    background-image: linear-gradient(135deg, #f0d98a 0%, #d7b560 48%, #bd9138 100%);
+    box-shadow: 0 7px 16px rgb(147 113 43 / 22%);
+  }
+
+  button[class~="bg-[#011C40]"]:hover,
+  button[class~="bg-[#023859]"]:hover,
+  button[class~="bg-[#0FB5BA]"]:hover {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
   }
 }

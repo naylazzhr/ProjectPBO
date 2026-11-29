@@ -4,11 +4,6 @@ import { formatRupiah } from '../utils/hotelHelper';
 export default function CheckoutPage({
   guests = [],
   reservations,
-  setReservations,
-  rooms,
-  setRooms,
-  payments,
-  setPayments,
   searchQuery = '',
   onShowInvoice,
   onRefresh,
@@ -16,6 +11,19 @@ export default function CheckoutPage({
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [paymentMethod, setPaymentMethod] = useState('QRIS');
   const [processingId, setProcessingId] = useState(null);
+  const [todayISO] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(
+      now.getDate()
+    ).padStart(2, '0')}`;
+  });
+
+  const formatDate = (date) =>
+    new Date(`${date}T00:00:00`).toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
 
   const getGuestName = (guestId) => {
     const found = guests.find((g) => g.guestId === guestId);
@@ -24,10 +32,10 @@ export default function CheckoutPage({
 
   const handleAction = async (res, action) => {
     setProcessingId(res.reservationId);
-    const tanggalHariIni = new Date().toLocaleDateString('id-ID');
+    const tanggalHariIni = new Date().toISOString().slice(0, 19);
 
     try {
-      const putRes = await fetch('http://localhost:8080/api/reservations', {
+      const putRes = await fetch('/api/reservations', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reservationId: res.reservationId, action }),
@@ -41,7 +49,7 @@ export default function CheckoutPage({
 
       let createdPayment = null;
       if (action === 'CHECK_OUT') {
-        const payRes = await fetch('http://localhost:8080/api/payments', {
+        const payRes = await fetch('/api/payments', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -51,56 +59,34 @@ export default function CheckoutPage({
             date: tanggalHariIni,
           }),
         });
-        if (payRes.ok) {
-          createdPayment = await payRes.json();
+        if (!payRes.ok) {
+          const err = await payRes.json().catch(() => ({}));
+          alert(err.error || 'Gagal menyimpan pembayaran ke CSV.');
+          if (onRefresh) await onRefresh();
+          return;
         }
+        createdPayment = await payRes.json();
       }
 
       if (onRefresh) await onRefresh();
 
       if (action === 'CHECK_OUT') {
         onShowInvoice({
-          payment: createdPayment || {
-            paymentId: `P${String(payments.length + 1).padStart(3, '0')}`,
-            reservationId: res.reservationId,
-            amount: res.totalBiaya,
-            method: paymentMethod,
-            date: tanggalHariIni,
-          },
+          payment: createdPayment,
           reservation: { ...res, status: 'CHECKED_OUT' },
         });
       }
-    } catch {
-      const nextStatus = action === 'CHECK_IN' ? 'CHECKED_IN' : 'CHECKED_OUT';
-      const nextRoomStatus = action === 'CHECK_IN' ? 'OCCUPIED' : 'AVAILABLE';
-
-      setReservations(
-        reservations.map((r) =>
-          r.reservationId === res.reservationId ? { ...r, status: nextStatus } : r
-        )
-      );
-      setRooms(
-        rooms.map((rm) => (rm.nomor === res.roomNumber ? { ...rm, status: nextRoomStatus } : rm))
-      );
-
-      if (action === 'CHECK_OUT') {
-        const newPayment = {
-          paymentId: `P${String(payments.length + 1).padStart(3, '0')}`,
-          reservationId: res.reservationId,
-          amount: res.totalBiaya,
-          method: paymentMethod,
-          date: tanggalHariIni,
-        };
-        setPayments([...payments, newPayment]);
-        onShowInvoice({ payment: newPayment, reservation: { ...res, status: 'CHECKED_OUT' } });
-      }
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal terhubung ke backend.');
     } finally {
       setProcessingId(null);
     }
   };
 
   const pendingCheckIn = reservations.filter((r) => r.status === 'BOOKED').length;
-  const inHouse = reservations.filter((r) => r.status === 'CHECKED_IN').length;
+  const inHouse = reservations.filter(
+    (r) => r.status === 'CHECKED_IN' && r.checkIn <= todayISO
+  ).length;
   const completed = reservations.filter((r) => r.status === 'CHECKED_OUT').length;
 
   const visibleReservations = reservations.filter((res) => {
@@ -228,22 +214,37 @@ export default function CheckoutPage({
                   </td>
                   <td className="p-3.5">
                     {res.status === 'BOOKED' && (
-                      <button
-                        disabled={processingId === res.reservationId}
-                        onClick={() => handleAction(res, 'CHECK_IN')}
-                        className="bg-[#0FB5BA] hover:bg-[#023859] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-60"
-                      >
-                        Check-In
-                      </button>
+                      <div className="space-y-1.5">
+                        <button
+                          disabled={processingId === res.reservationId || res.checkIn > todayISO}
+                          onClick={() => handleAction(res, 'CHECK_IN')}
+                          className="bg-[#0FB5BA] hover:bg-[#023859] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Check-In
+                        </button>
+                        {res.checkIn > todayISO && (
+                          <p className="max-w-44 text-xs text-amber-700">
+                            Check-in tersedia mulai {formatDate(res.checkIn)}.
+                          </p>
+                        )}
+                      </div>
                     )}
                     {res.status === 'CHECKED_IN' && (
-                      <button
-                        disabled={processingId === res.reservationId}
-                        onClick={() => handleAction(res, 'CHECK_OUT')}
-                        className="bg-[#011C40] hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition disabled:opacity-60"
-                      >
-                        Check-Out & Bayar
-                      </button>
+                      <div className="space-y-1.5">
+                        <button
+                          disabled={processingId === res.reservationId || res.checkIn > todayISO}
+                          onClick={() => handleAction(res, 'CHECK_OUT')}
+                          className="bg-[#011C40] hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Check-Out & Bayar
+                        </button>
+                        {res.checkIn > todayISO && (
+                          <p className="max-w-44 text-xs text-amber-700">
+                            Jadwal check-in {formatDate(res.checkIn)} belum tiba; check-out belum
+                            tersedia.
+                          </p>
+                        )}
+                      </div>
                     )}
                     {res.status === 'CHECKED_OUT' && (
                       <span className="text-xs font-medium text-slate-400">Lunas / Selesai</span>

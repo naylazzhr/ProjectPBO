@@ -99,7 +99,12 @@ public class GuestRepository implements Repository<Guest, String> {
     public void load() throws IOException {
         Map<String, Guest> loaded = new LinkedHashMap<>();
         Set<String> nationalIds = new HashSet<>();
-        for (List<String> row : CsvSupport.read(file, 6)) {
+        List<List<String>> rows = CsvSupport.read(file, 6);
+        for (int index = 0; index < rows.size(); index++) {
+            List<String> row = rows.get(index);
+            if (index == 0 && row.get(0).trim().equalsIgnoreCase("guestId")) {
+                continue;
+            }
             Guest guest;
             try {
                 guest = new Guest(row.get(0), row.get(1), row.get(2), row.get(3), row.get(4), row.get(5));

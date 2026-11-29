@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { formatRupiah, hitungHargaPerMalam } from '../utils/hotelHelper';
 
-export default function RoomsPage({ rooms, setRooms, searchQuery = '', onRefresh }) {
+export default function RoomsPage({ rooms, searchQuery = '', onRefresh }) {
   const [form, setForm] = useState({
     nomor: '',
     lantai: 1,
@@ -23,7 +23,7 @@ export default function RoomsPage({ rooms, setRooms, searchQuery = '', onRefresh
 
     setSubmitting(true);
     try {
-      const res = await fetch('http://localhost:8080/api/rooms', {
+      const res = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -37,16 +37,8 @@ export default function RoomsPage({ rooms, setRooms, searchQuery = '', onRefresh
 
       if (onRefresh) await onRefresh();
       setForm({ nomor: '', lantai: 1, tipe: 'STANDARD', hargaDasar: 300000 });
-    } catch {
-      setRooms([
-        ...rooms,
-        {
-          ...payload,
-          status: 'AVAILABLE',
-          fasilitas: 'AC, TV, Kamar Mandi Dalam',
-        },
-      ]);
-      setForm({ nomor: '', lantai: 1, tipe: 'STANDARD', hargaDasar: 300000 });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal terhubung ke backend.');
     } finally {
       setSubmitting(false);
     }

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-export default function GuestsPage({ guests, setGuests, searchQuery = '', onRefresh }) {
+export default function GuestsPage({ guests, searchQuery = '', onRefresh }) {
   const [form, setForm] = useState({
     nama: '',
     nik: '',
@@ -24,7 +24,7 @@ export default function GuestsPage({ guests, setGuests, searchQuery = '', onRefr
 
     setSubmitting(true);
     try {
-      const res = await fetch('http://localhost:8080/api/guests', {
+      const res = await fetch('/api/guests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -38,10 +38,8 @@ export default function GuestsPage({ guests, setGuests, searchQuery = '', onRefr
 
       if (onRefresh) await onRefresh();
       setForm({ nama: '', nik: '', noTelepon: '', email: '' });
-    } catch {
-      const nextId = `G${String(guests.length + 1).padStart(3, '0')}`;
-      setGuests([...guests, { guestId: nextId, ...payload }]);
-      setForm({ nama: '', nik: '', noTelepon: '', email: '' });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal terhubung ke backend.');
     } finally {
       setSubmitting(false);
     }

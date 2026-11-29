@@ -1,32 +1,89 @@
 import React, { useState } from 'react';
 import { formatRupiah, hitungHargaPerMalam } from '../utils/hotelHelper';
 
+const toDateInputValue = (date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getNextDateInputValue = (value) => {
+  const date = new Date(`${value}T00:00:00`);
+  date.setDate(date.getDate() + 1);
+  return toDateInputValue(date);
+};
+
+const getDefaultStay = () => {
+  const checkIn = new Date();
+  checkIn.setDate(checkIn.getDate() + 1);
+  const checkOut = new Date(checkIn);
+  checkOut.setDate(checkOut.getDate() + 1);
+  return { checkIn: toDateInputValue(checkIn), checkOut: toDateInputValue(checkOut) };
+};
+
+const isRoomAvailableForDates = (room, checkIn, checkOut, reservations) => {
+  if (!checkIn || !checkOut || checkIn >= checkOut || room.status === 'MAINTENANCE') {
+    return false;
+  }
+
+  const overlaps = reservations.some((reservation) => {
+    const active = reservation.status === 'BOOKED' || reservation.status === 'CHECKED_IN';
+    return (
+      active &&
+      reservation.roomNumber === room.nomor &&
+      checkIn < reservation.checkOut &&
+      reservation.checkIn < checkOut
+    );
+  });
+
+  return !overlaps;
+};
+
 export default function ReservationsPage({
   guests,
   rooms,
-  setRooms,
   reservations,
-  setReservations,
   searchQuery = '',
   onRefresh,
 }) {
   const [form, setForm] = useState({
+    ...getDefaultStay(),
     guestId: '',
     roomNumber: '',
-    checkIn: '2026-11-23',
-    checkOut: '2026-11-25',
   });
   const [filterTipe, setFilterTipe] = useState('ALL');
   const [submitting, setSubmitting] = useState(false);
+  const [todayISO] = useState(() => toDateInputValue(new Date()));
 
-  const availableRooms = rooms.filter((r) => {
-    const isAvail = r.status === 'AVAILABLE';
-    const matchTipe = filterTipe === 'ALL' || r.tipe === filterTipe;
-    return isAvail && matchTipe;
-  });
+  const availableRooms = rooms.filter(
+    (room) =>
+      isRoomAvailableForDates(
+        room,
+        form.checkIn,
+        form.checkOut,
+        reservations
+      ) &&
+      (filterTipe === 'ALL' || room.tipe === filterTipe)
+  );
 
   const handleSelectRoomCard = (roomNumber) => {
     setForm((prev) => ({ ...prev, roomNumber }));
+  };
+
+  const handleDateChange = (field, value) => {
+    const nextForm = { ...form, [field]: value };
+    const selectedRoom = rooms.find((room) => room.nomor === form.roomNumber);
+    const keepSelectedRoom =
+      selectedRoom &&
+      isRoomAvailableForDates(
+        selectedRoom,
+        nextForm.checkIn,
+        nextForm.checkOut,
+        reservations
+      );
+
+    setForm({ ...nextForm, roomNumber: keepSelectedRoom ? form.roomNumber : '' });
   };
 
   const handleCreateReservation = async (e) => {
@@ -38,9 +95,18 @@ export default function ReservationsPage({
       checkOut: form.checkOut,
     };
 
+    if (payload.checkIn < todayISO) {
+      alert('Tanggal check-in tidak boleh sebelum hari ini.');
+      return;
+    }
+    if (payload.checkOut <= payload.checkIn) {
+      alert('Tanggal check-out harus setelah tanggal check-in.');
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const res = await fetch('http://localhost:8080/api/reservations', {
+      const res = await fetch('/api/reservations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -53,17 +119,9 @@ export default function ReservationsPage({
       }
 
       if (onRefresh) await onRefresh();
-      setForm({ guestId: '', roomNumber: '', checkIn: '2026-11-23', checkOut: '2026-11-25' });
-    } catch {
-      const room = rooms.find((r) => r.nomor === payload.roomNumber);
-      const malam = Math.max(
-        1,
-        Math.ceil((new Date(payload.checkOut) - new Date(payload.checkIn)) / (1000 * 60 * 60 * 24))
-      );
-      const totalBiaya = room ? hitungHargaPerMalam(room.tipe, room.hargaDasar) * malam : 300000;
-      const nextId = `R${String(reservations.length + 1).padStart(3, '0')}`;
-      setReservations([...reservations, { reservationId: nextId, ...payload, status: 'BOOKED', totalBiaya }]);
-      setRooms(rooms.map((r) => (r.nomor === payload.roomNumber ? { ...r, status: 'RESERVED' } : r)));
+      setForm({ ...getDefaultStay(), guestId: '', roomNumber: '' });
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Gagal terhubung ke backend.');
     } finally {
       setSubmitting(false);
     }
@@ -85,7 +143,7 @@ export default function ReservationsPage({
         <div>
           <h1 className="text-2xl font-bold text-[#011C40]">Reservasi & Cek Ketersediaan Kamar</h1>
           <p className="text-sm text-slate-500">
-            Pilih kamar yang tersedia dan buat reservasi baru untuk tamu terdaftar.
+            Ketersediaan kamar disesuaikan dengan tanggal check-in dan check-out yang dipilih.
           </p>
         </div>
 
@@ -107,6 +165,38 @@ export default function ReservationsPage({
         </div>
       </div>
 
+      <div className="bg-white p-5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="reservation-check-in" className="text-xs font-semibold text-slate-600">
+            Tanggal Check-in
+          </label>
+          <input
+            id="reservation-check-in"
+            type="date"
+            required
+            min={todayISO}
+            value={form.checkIn}
+            onChange={(e) => handleDateChange('checkIn', e.target.value)}
+            className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="reservation-check-out" className="text-xs font-semibold text-slate-600">
+            Tanggal Check-out
+          </label>
+          <input
+            id="reservation-check-out"
+            type="date"
+            required
+            min={form.checkIn ? getNextDateInputValue(form.checkIn) : todayISO}
+            value={form.checkOut}
+            onChange={(e) => handleDateChange('checkOut', e.target.value)}
+            className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
+          />
+        </div>
+      </div>
+
       {/* Kartu Kamar Tersedia */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {availableRooms.map((room) => {
@@ -116,14 +206,22 @@ export default function ReservationsPage({
             <div
               key={room.nomor}
               className={`bg-white p-4 rounded-xl border transition flex flex-col justify-between ${
-                selected ? 'border-[#0FB5BA] ring-2 ring-[#0FB5BA]/30' : 'border-slate-200'
+                selected
+                  ? 'reservation-room-selected border-[#D7B560] ring-2 ring-[#D7B560]/30'
+                  : 'border-slate-200'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase text-cyan-700">{room.tipe}</span>
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-                    AVAILABLE
+                  <span
+                    className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                      selected
+                        ? 'bg-[#F8EDC7] text-[#815D16]'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {selected ? 'DIPILIH' : 'TERSEDIA'}
                   </span>
                 </div>
                 <div className="text-lg font-bold text-[#011C40] mt-1">
@@ -145,66 +243,69 @@ export default function ReservationsPage({
             </div>
           );
         })}
+        {availableRooms.length === 0 && (
+          <p className="md:col-span-3 rounded-lg bg-white p-4 text-sm text-slate-500 border border-slate-200">
+            Tidak ada kamar yang tersedia untuk tanggal tersebut. Coba ubah tanggal menginap atau
+            filter tipe kamar.
+          </p>
+        )}
       </div>
 
       {/* Form Reservasi */}
       <form
         onSubmit={handleCreateReservation}
-        className="bg-white p-5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-5 gap-4"
+        className="bg-white p-5 rounded-xl border border-slate-200 grid grid-cols-1 md:grid-cols-3 gap-4"
       >
-        <select
-          required
-          value={form.guestId}
-          onChange={(e) => setForm({ ...form, guestId: e.target.value })}
-          className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-        >
-          <option value="">-- Pilih Tamu --</option>
-          {guests.map((g) => (
-            <option key={g.guestId} value={g.guestId}>
-              {g.guestId} - {g.nama}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="reservation-guest" className="text-xs font-semibold text-slate-600">
+            Nama Tamu
+          </label>
+          <select
+            id="reservation-guest"
+            required
+            value={form.guestId}
+            onChange={(e) => setForm({ ...form, guestId: e.target.value })}
+            className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+          >
+            <option value="">-- Pilih Tamu --</option>
+            {guests.map((g) => (
+              <option key={g.guestId} value={g.guestId}>
+                {g.guestId} - {g.nama}
+              </option>
+            ))}
+          </select>
+        </div>
 
-        <select
-          required
-          value={form.roomNumber}
-          onChange={(e) => setForm({ ...form, roomNumber: e.target.value })}
-          className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
-        >
-          <option value="">-- Pilih Kamar Kosong --</option>
-          {rooms
-            .filter((r) => r.status === 'AVAILABLE')
-            .map((r) => (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="reservation-room" className="text-xs font-semibold text-slate-600">
+            Pilih Kamar
+          </label>
+          <select
+            id="reservation-room"
+            required
+            value={form.roomNumber}
+            onChange={(e) => setForm({ ...form, roomNumber: e.target.value })}
+            className="border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"
+          >
+            <option value="">-- Pilih Kamar Tersedia --</option>
+            {availableRooms.map((r) => (
               <option key={r.nomor} value={r.nomor}>
                 Kamar {r.nomor} ({r.tipe})
               </option>
             ))}
-        </select>
+          </select>
+        </div>
 
-        <input
-          type="date"
-          required
-          value={form.checkIn}
-          onChange={(e) => setForm({ ...form, checkIn: e.target.value })}
-          className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
-        />
-
-        <input
-          type="date"
-          required
-          value={form.checkOut}
-          onChange={(e) => setForm({ ...form, checkOut: e.target.value })}
-          className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
-        />
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="bg-[#0FB5BA] hover:bg-[#023859] text-white font-semibold rounded-lg px-4 py-2 text-sm transition disabled:opacity-60"
-        >
-          {submitting ? 'Memproses...' : 'Buat Reservasi'}
-        </button>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-slate-600">Aksi</span>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="bg-[#0FB5BA] hover:bg-[#023859] text-white font-semibold rounded-lg px-4 py-2 text-sm transition disabled:opacity-60"
+          >
+            {submitting ? 'Memproses...' : 'Buat Reservasi'}
+          </button>
+        </div>
       </form>
 
       {/* Tabel Reservasi */}
