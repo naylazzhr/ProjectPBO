@@ -218,16 +218,13 @@ Pemeriksaan yang berhasil dilakukan:
 
 ### Backend Java
 
-Jalankan dari root repository `D:\ProjectPBO`, karena lokasi CSV memakai path relatif:
+Pastikan Java JDK terpasang dan `java` serta `javac` tersedia di `PATH`. Dari root repository, jalankan:
 
 ```powershell
-Set-Location D:\ProjectPBO
-$classes = Join-Path $env:TEMP 'ProjectPBO-classes'
-New-Item -ItemType Directory -Force -Path $classes | Out-Null
-$sources = Get-ChildItem -Path src -Recurse -Filter *.java | ForEach-Object { $_.FullName }
-javac -encoding UTF-8 -d $classes $sources
-if ($LASTEXITCODE -eq 0) { java -cp $classes hotel.MainApp }
+.\run-backend.bat
 ```
+
+Skrip mengompilasi `MainApp` beserta source Java yang dibutuhkannya ke folder sementara `%TEMP%\ProjectPBO-classes`, lalu menjalankan backend. Skrip juga berpindah ke root repository terlebih dahulu agar path berkas CSV terbaca dengan benar. Biarkan terminal tetap terbuka selama backend digunakan; tekan `Ctrl+C` untuk menghentikannya.
 
 ### Frontend React
 
