@@ -61,6 +61,7 @@ public class MainApp {
         PAYMENTS.load();
         USERS.load();
         normalizeFutureCheckIns();
+        synchronizeRoomStatuses();
 
         int port = Integer.parseInt(System.getProperty("server.port", "8081"));
         HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
@@ -332,7 +333,26 @@ public class MainApp {
                     totalCost
             );
 
-            RESERVATIONS.add(reservation);
+            boolean roomWasAvailable = room.getStatus() == RoomStatus.AVAILABLE;
+            if (roomWasAvailable) {
+                room.pesan();
+            }
+            try {
+                if (roomWasAvailable) {
+                    ROOMS.update(room);
+                }
+                RESERVATIONS.add(reservation);
+            } catch (IOException | RuntimeException ex) {
+                if (roomWasAvailable) {
+                    try {
+                        room.batalkanPesanan();
+                        ROOMS.update(room);
+                    } catch (RuntimeException rollbackError) {
+                        ex.addSuppressed(rollbackError);
+                    }
+                }
+                throw ex;
+            }
             kirimResponse(exchange, 201, reservationToJson(reservation));
         } catch (DateTimeParseException ex) {
             sendError(exchange, 400, "Format tanggal tidak valid.");
@@ -449,6 +469,43 @@ public class MainApp {
                 room.checkOut();
                 ROOMS.update(room);
             }
+        }
+    }
+
+    private static void synchronizeRoomStatuses() throws IOException {
+        for (Room room : ROOMS.findAll()) {
+            if (room.getStatus() == RoomStatus.MAINTENANCE) {
+                continue;
+            }
+
+            List<Reservation> roomReservations = RESERVATIONS.findByRoomNumber(room.getNomor());
+            boolean occupied = roomReservations.stream()
+                    .anyMatch(reservation -> reservation.getStatus() == ReservationStatus.CHECKED_IN);
+            boolean reserved = roomReservations.stream()
+                    .anyMatch(reservation -> reservation.getStatus() == ReservationStatus.BOOKED);
+            RoomStatus targetStatus = occupied
+                    ? RoomStatus.OCCUPIED
+                    : reserved ? RoomStatus.RESERVED : RoomStatus.AVAILABLE;
+
+            if (room.getStatus() == targetStatus) {
+                continue;
+            }
+            if (targetStatus == RoomStatus.OCCUPIED) {
+                if (room.getStatus() == RoomStatus.AVAILABLE) {
+                    room.pesan();
+                }
+                room.checkIn();
+            } else if (targetStatus == RoomStatus.RESERVED) {
+                if (room.getStatus() == RoomStatus.OCCUPIED) {
+                    room.checkOut();
+                }
+                room.pesan();
+            } else if (room.getStatus() == RoomStatus.OCCUPIED) {
+                room.checkOut();
+            } else {
+                room.batalkanPesanan();
+            }
+            ROOMS.update(room);
         }
     }
 
