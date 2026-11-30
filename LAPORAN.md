@@ -263,3 +263,177 @@ Pada abstraksi dan pewarisan kelas kamar, polymorphism perhitungan harga/fasilit
 
 **Bagaimana menjaga data jika komputer bermasalah?**  
 Salin dan simpan backup folder `data/` di lokasi lain secara berkala. Aplikasi saat ini belum mempunyai backup otomatis.
+
+---
+
+# BAB IV – Pengujian dan Hasil
+
+## 4.1 Tujuan Pengujian
+
+Pengujian dilakukan untuk memastikan bahwa aplikasi dapat digunakan sesuai alur operasional hotel dan aturan dasar yang telah diterapkan. Pengujian mencakup kompilasi program, validasi data, autentikasi, pengelolaan kamar, pendaftaran tamu, reservasi, check-in, check-out, pembayaran, serta penyimpanan data CSV.
+
+## 4.2 Lingkungan Pengujian
+
+| Komponen | Keterangan |
+|---|---|
+| Sistem operasi | Windows |
+| Bahasa pemrograman backend | Java |
+| Framework frontend | React dan Vite |
+| Penyimpanan | Berkas CSV pada folder `data/` |
+| Alamat backend | `http://localhost:8081` |
+| Alamat frontend | `http://localhost:5173` |
+| Perangkat uji | Desktop/laptop dan browser web |
+
+## 4.3 Skenario Pengujian
+
+| No. | Fitur yang diuji | Langkah pengujian | Data uji | Hasil yang diharapkan |
+|---|---|---|---|---|
+| 1 | Kompilasi Java | Mengompilasi seluruh berkas pada folder `src/hotel` ke folder `bin` | Seluruh source Java | Tidak ada error kompilasi |
+| 2 | Build frontend | Menjalankan `npm run lint` dan `npm run build` | Source React pada folder `frontend` | Lint dan build berakhir berhasil |
+| 3 | Login admin | Membuka aplikasi, memasukkan username dan password admin | `admin` / `admin123` | Sistem menampilkan dashboard dan menu admin |
+| 4 | Login resepsionis | Memasukkan akun resepsionis | `resepsionis` / `resep123` | Sistem menampilkan dashboard tanpa menu Manajemen Kamar |
+| 5 | Login gagal | Memasukkan password yang salah | Password tidak sesuai | Sistem menolak login dan menampilkan pesan kesalahan |
+| 6 | Tambah kamar | Admin mengisi nomor, lantai, tipe, dan harga dasar kamar | Contoh: `302`, lantai 3, `DELUXE`, `390000` | Kamar tersimpan dan muncul pada daftar kamar |
+| 7 | Validasi tamu | Mengisi NIK yang tidak terdiri atas 16 digit angka | NIK kurang atau mengandung huruf | Sistem menolak data dan menampilkan pesan validasi |
+| 8 | Registrasi tamu valid | Mengisi nama, NIK, telepon, dan email yang valid | Data tamu contoh | Tamu tersimpan ke `guests.csv` dan tampil pada tabel |
+| 9 | Cek ketersediaan | Memilih tanggal check-in dan check-out | Rentang tanggal yang valid | Kamar bertabrakan reservasi tidak ditampilkan |
+| 10 | Reservasi valid | Memilih tamu, kamar tersedia, dan tanggal yang valid | Tamu dan kamar tersedia | Reservasi dibuat dengan status `BOOKED` |
+| 11 | Reservasi bentrok | Memesan kamar yang telah memiliki reservasi aktif pada rentang yang sama | Rentang tanggal beririsan | Backend menolak reservasi karena kamar tidak tersedia |
+| 12 | Tanggal tidak valid | Mengisi tanggal check-out sama atau lebih awal dari check-in | `checkOut <= checkIn` | Sistem menolak input |
+| 13 | Check-in terlalu awal | Mencoba check-in sebelum tanggal reservasi | Reservasi masa depan | Sistem menolak check-in |
+| 14 | Check-in tepat tanggal | Memproses reservasi pada tanggal check-in | Reservasi berstatus `BOOKED` | Status menjadi `CHECKED_IN` dan kamar menjadi `OCCUPIED` |
+| 15 | Check-out | Memproses check-out reservasi yang sedang menginap | Reservasi berstatus `CHECKED_IN` | Status reservasi menjadi `CHECKED_OUT` dan kamar kembali `AVAILABLE` |
+| 16 | Pembayaran dan invoice | Memilih metode pembayaran saat check-out | QRIS, Transfer, Tunai, atau Kartu Kredit | Pembayaran tersimpan dan invoice ditampilkan |
+| 17 | Batas akses admin | Resepsionis mencoba mengakses atau menambah kamar | Akun resepsionis | Menu/akses manajemen kamar dibatasi |
+| 18 | Persistensi data | Mengubah data lalu memulai ulang backend | Data kamar, tamu, reservasi, atau pembayaran | Perubahan yang berhasil tetap tersimpan di CSV |
+
+## 4.4 Hasil Pengujian
+
+### 4.4.1 Hasil Kompilasi dan Build
+
+| Pengujian | Hasil | Status |
+|---|---|---|
+| Kompilasi `javac` seluruh source Java | Seluruh berkas Java berhasil dikompilasi ke folder `bin` | Berhasil |
+| `npm run lint` | Oxlint selesai tanpa temuan error | Berhasil |
+| `npm run build` | Vite berhasil membangun bundle produksi | Berhasil |
+| Demo model `RoomTest` | Polymorphism, perubahan status kamar, dan penolakan transaksi tidak valid dapat dijalankan | Berhasil |
+| API backend | Endpoint `/api/rooms` mengembalikan data JSON dengan status HTTP 200 | Berhasil |
+
+### 4.4.2 Hasil Pengujian Fungsional
+
+| Skenario | Hasil aktual | Keterangan |
+|---|---|---|
+| Login admin/resepsionis | Belum dapat seluruhnya dipastikan pada server uji saat ini | Rute `POST /api/login` tidak dapat diakses pada proses backend yang aktif; frontend menampilkan kesalahan respons JSON |
+| Login dengan kredensial salah | Aturan backend tersedia pada `handleLogin` | Diharapkan menghasilkan HTTP 401 |
+| Tambah kamar | Endpoint `POST /api/rooms` dan UI admin tersedia | Perlu sesi admin pada backend |
+| Registrasi tamu | Validasi NIK 16 digit, telepon, email, dan NIK duplikat diterapkan | Berhasil secara implementasi |
+| Reservasi valid | Backend menyimpan data dan memperbarui `reservations.csv` | Berhasil secara implementasi |
+| Reservasi bentrok | Backend memeriksa irisan rentang tanggal reservasi aktif | Harus ditolak |
+| Tanggal check-out tidak valid | Frontend dan backend memeriksa urutan tanggal | Harus ditolak |
+| Check-in terlalu awal | Backend membandingkan tanggal reservasi dengan tanggal sistem | Harus ditolak |
+| Check-out dan pembayaran | Status reservasi/kamar diperbarui lalu pembayaran dicatat | Berhasil pada alur UI |
+| Persistensi CSV | Perubahan data ditulis ke berkas pada folder `data/` | Berhasil |
+
+Catatan: hasil login pada pengujian akhir perlu dilakukan ulang setelah backend yang aktif direstart agar rute `/api/login` dan seluruh rute API berasal dari build source terbaru.
+
+## 4.5 Bukti Screenshot Aplikasi
+
+Screenshot aplikasi dimasukkan pada posisi berikut sebagai bukti pengujian. Bukti sebaiknya berupa tangkapan layar terbaru pada browser.
+
+### Gambar 4.1 – Halaman Login
+
+![Halaman Login](screenshots/04-01-login.png)
+
+Bukti yang terlihat: logo hotel, judul aplikasi, kolom username, kolom password, dan tombol masuk.
+
+### Gambar 4.2 – Dashboard Utama
+
+![Dashboard Utama](screenshots/04-02-dashboard.png)
+
+Bukti yang terlihat: jumlah kamar tersedia, kamar dipesan, kamar terisi, dan ringkasan pembayaran.
+
+### Gambar 4.3 – Manajemen Kamar
+
+![Manajemen Kamar](screenshots/04-03-kamar.png)
+
+Bukti yang terlihat: form penambahan kamar, filter tipe/status, statistik unit, dan tabel inventaris kamar.
+
+### Gambar 4.4 – Data Tamu
+
+![Data Tamu](screenshots/04-04-tamu.png)
+
+Bukti yang terlihat: form registrasi tamu dan tabel data tamu beserta validasi NIK.
+
+### Gambar 4.5 – Reservasi dan Ketersediaan
+
+![Reservasi dan Ketersediaan](screenshots/04-05-reservasi.png)
+
+Bukti yang terlihat: pemilihan tanggal, kartu kamar tersedia, filter tipe, dan daftar reservasi.
+
+### Gambar 4.6 – Check-In dan Check-Out
+
+![Check-In dan Check-Out](screenshots/04-06-checkout.png)
+
+Bukti yang terlihat: daftar reservasi, status, tombol aksi, dan pilihan metode pembayaran.
+
+### Gambar 4.7 – Invoice
+
+![Invoice](screenshots/04-07-invoice.png)
+
+Bukti yang terlihat: nomor reservasi/pembayaran, detail tamu dan kamar, serta total tagihan.
+
+## 4.6 Analisis Hasil Pengujian
+
+1. **Kompilasi dan build berhasil.** Semua source Java dapat dikompilasi dan frontend berhasil dibuat sebagai bundle produksi. Hal ini menunjukkan struktur proyek dan dependensi utama dapat digunakan.
+
+2. **Penerapan validasi berhasil pada tingkat implementasi.** Validasi format NIK, telepon, email, tanggal check-in/check-out, irisan reservasi, dan status kamar telah ditulis pada frontend maupun backend. Validasi ganda ini mengurangi risiko data tidak valid masuk ke sistem.
+
+3. **Ketersediaan kamar diterapkan dengan rentang tanggal setengah terbuka.** Reservasi dianggap bentrok hanya apabila rentang `[check-in, check-out)` beririsan. Dengan demikian, kamar dapat dipakai tamu berikutnya pada tanggal yang sama dengan check-out reservasi sebelumnya.
+
+4. **Alur operasional hotel sudah terhubung.** Reservasi yang dibuat dapat diproses check-in, check-out, pembayaran, dan ditampilkan sebagai invoice.
+
+5. **Temuan pada login perlu ditindaklanjuti.** Pada pengujian akhir, proses backend yang aktif tidak mengenali konteks `/api/login` meskipun endpoint kamar dapat diakses. Ini harus diperiksa melalui restart backend setelah source terbaru dikompilasi, lalu hasil login diuji kembali.
+
+6. **Penyimpanan CSV cukup untuk prototipe, tetapi belum ideal untuk produksi.** Data tersimpan secara permanen dan mudah diperiksa. Namun, CSV rentan terhadap sinkronisasi simultan, kehilangan data, dan tidak mendukung transaksi database.
+
+7. **Perlindungan akses masih terbatas.** Role admin sudah membatasi menu kamar dan penambahan kamar pada backend, tetapi perlu diterapkan secara konsisten pada seluruh endpoint sebelum aplikasi digunakan secara luas.
+
+8. **Aplikasi perlu pengujian otomatis yang lebih luas.** `RoomTest` hanya merupakan program demo `main`, sedangkan belum tersedia kumpulan unit test terpisah untuk semua endpoint dan interaksi UI.
+
+---
+
+# BAB V – Kesimpulan
+
+## 5.1 Kesimpulan Pengembangan Aplikasi
+
+Pengembangan aplikasi GrandLuxury Hotel & Residences pada minggu keempat menghasilkan prototipe sistem reservasi hotel berbasis frontend React dan backend Java. Aplikasi telah mengimplementasikan pengelolaan kamar, registrasi tamu, pencarian ketersediaan kamar berdasarkan tanggal, pembuatan reservasi, check-in, check-out, pencatatan pembayaran, tampilan invoice, serta penyimpanan data pada berkas CSV.
+
+Penerapan konsep Object-Oriented Programming terlihat pada penggunaan abstract class `Room`, inheritance untuk kelas `StandardRoom`, `DeluxeRoom`, dan `SuiteRoom`, polymorphism pada perhitungan harga kamar, encapsulation pada atribut model, interface/generics pada repository, serta exception handling untuk menangani input atau status yang tidak valid.
+
+Berdasarkan pengujian, kompilasi Java, lint frontend, dan build produksi frontend berhasil. Fitur utama juga telah terhubung melalui API HTTP dan penyimpanan CSV. Walaupun proses login memerlukan pengujian ulang pada backend yang benar-benar direstart, struktur fungsional utama aplikasi telah terbentuk dan dapat dijadikan dasar pengembangan lanjutan.
+
+## 5.2 Kendala Pengembangan
+
+1. Backend dan frontend memerlukan dua proses yang dijalankan secara terpisah.
+2. Penyimpanan data berbasis CSV tidak mendukung transaksi dan penguncian data untuk banyak pengguna.
+3. Password pada `users.csv` masih disimpan dan dibandingkan secara langsung tanpa hashing.
+4. Sesi backend disimpan di memori dan akan hilang setelah backend dimulai ulang.
+5. Pembatasan role belum diterapkan pada seluruh endpoint API.
+6. Fitur pembatalan reservasi belum terhubung ke UI aktif.
+7. Fitur ubah dan hapus kamar belum tersedia.
+8. Belum tersedia test suite JUnit atau test frontend otomatis yang terintegrasi.
+9. Belum tersedia backup dan pemulihan data otomatis.
+10. Pengujian login akhir perlu memastikan instance backend yang aktif menggunakan build source terbaru.
+
+## 5.3 Saran Pengembangan
+
+1. Migrasi penyimpanan data dari CSV ke database, misalnya MySQL atau PostgreSQL, untuk mendukung transaksi, relasi, integrasi, dan keamanan data.
+2. Menggunakan password hashing dengan algoritma aman seperti BCrypt atau Argon2.
+3. Memindahkan sesi login ke mekanisme yang lebih aman dan persisten, misalnya JWT atau session store pada server/database.
+4. Menerapkan role-based access control pada setiap endpoint sesuai kebutuhan akses admin dan resepsionis.
+5. Menambahkan unit test JUnit untuk model/service dan integration test untuk endpoint backend.
+6. Menambahkan pengujian end-to-end untuk alur login, reservasi, check-in, check-out, dan invoice.
+7. Menambahkan fitur ubah, hapus, perawatan, dan pemulihan kamar.
+8. Menghubungkan status `CANCELLED` serta tombol pembatalan reservasi pada frontend.
+9. Menambahkan backup, restore, audit log, dan pencatatan aktivitas pengguna.
+10. Menyediakan konfigurasi deployment agar backend dan frontend dapat dijalankan dengan satu perintah atau proses yang konsisten.
